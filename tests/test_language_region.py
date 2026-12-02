@@ -208,8 +208,24 @@ FIELDS = (
     "first_weekday",
 )
 
-# The tags the action's select lists: the app's languages when it shipped.
-LANGUAGES = ("en-GB", "en-US", "de-DE", "es-ES", "fr-FR", "it-IT", "nl-NL")
+# The tags the action's select lists: the app's languages, and those it's adding.
+LANGUAGES = (
+    "en-GB",
+    "en-US",
+    "da-DK",
+    "de-DE",
+    "es-ES",
+    "fi-FI",
+    "fr-FR",
+    "it-IT",
+    "ko-KR",
+    "nb-NO",
+    "nl-NL",
+    "pl-PL",
+    "pt-BR",
+    "pt-PT",
+    "sv-SE",
+)
 
 REGION_VALUES = {
     "temperature_unit": ("celsius", "fahrenheit"),
@@ -410,7 +426,7 @@ class SchemaTest(unittest.TestCase):
 
     def test_the_language_takes_any_tag(self):
         # The device is the judge: a tag a later app adds, or one it refuses.
-        for value in ("automatic", *LANGUAGES, "pt-BR", "ja-JP", "it-it", "it"):
+        for value in ("automatic", *LANGUAGES, "ja-JP", "zh-CN", "it-it", "it"):
             with self.subTest(value):
                 self.assertEqual(self._valid(language=value)["language"], value)
 
@@ -495,8 +511,8 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
         )
 
     async def test_a_language_the_select_doesnt_list_goes_as_given(self):
-        await self._configure(FRONT_DESK, language="pt-BR")
-        self.assertEqual(self._sent()[0][2], {"language": "pt-BR"})
+        await self._configure(FRONT_DESK, language="ja-JP")
+        self.assertEqual(self._sent()[0][2], {"language": "ja-JP"})
 
     async def test_every_target_whatever_its_state(self):
         # The front desk reports language and region, the meeting room reports
@@ -523,12 +539,13 @@ class CommandTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_a_value_the_device_refuses_says_why(self):
         message = (
-            "language must be automatic or one of: en-GB, en-US, de-DE, es-ES, "
-            "fr-FR, it-IT, nl-NL"
+            "language must be automatic or one of: en-GB, en-US, da-DK, de-DE, "
+            "es-ES, fi-FI, fr-FR, it-IT, ko-KR, nb-NO, nl-NL, pl-PL, pt-BR, "
+            "pt-PT, sv-SE"
         )
         self.hass.bus.answers["device_front_desk"] = _error(-32602, message)
         with self.assertRaises(managed_devices.BNGntManagedDeviceCommandError) as caught:
-            await self._configure(FRONT_DESK, language="pt-BR")
+            await self._configure(FRONT_DESK, language="ja-JP")
         self.assertEqual(str(caught.exception), f"Device returned error: {message}")
         self.assertEqual(caught.exception.code, -32602)
 
@@ -602,8 +619,8 @@ class SensorsTest(unittest.TestCase):
         self.assertFalse(hasattr(sensor, "_attr_device_class"))
         self.assertFalse(hasattr(sensor, "_attr_options"))
         # A language a later app adds reads as itself.
-        _report(self.registry, FRONT_DESK, {**BASE_STATE, **REPORTED, "language": "pt-BR"})
-        self.assertEqual(sensor.native_value, "pt-BR")
+        _report(self.registry, FRONT_DESK, {**BASE_STATE, **REPORTED, "language": "ja-JP"})
+        self.assertEqual(sensor.native_value, "ja-JP")
 
     def test_the_others_are_enums(self):
         _report(self.registry, FRONT_DESK, {**BASE_STATE, **REPORTED})
