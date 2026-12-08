@@ -244,6 +244,6 @@ automation:
 | Service                             | Purpose                         | Fields                                                                                                    |
 | ----------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `zendo.list_deep_link_destinations` | List stored destinations        | (none) - returns response data                                                                            |
-| `zendo.send_notification`           | Send a push notification        | `message` (required), `interruption_level` (optional), `deep_link_destination` (optional, destination ID) |
+| `zendo.send_notification`           | Send a push notification        | `message` (required), `interruption_level` (optional), `deep_link_destination` (optional, destination ID), `image_entity` or `image_file` (optional, see [push-notification-images.md](push-notification-images.md)) |
 
 

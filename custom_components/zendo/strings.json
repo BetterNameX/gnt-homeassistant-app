@@ -85,6 +85,12 @@
       }
     }
   },
+  "issues": {
+    "no_public_url_for_notification_images": {
+      "title": "Zendo notifications are sent without their images",
+      "description": "Phones and tablets download a notification's image from Home Assistant, so Home Assistant needs an address on the internet that starts with https. It has none, so Zendo notifications are sent without their images.\n\nSet the Internet URL in **Settings** > **System** > **Network**, or turn on remote access in Home Assistant Cloud. This issue goes away the next time a notification is sent with an image."
+    }
+  },
   "services": {
     "setup_push_notifications": {
       "name": "Set up push notifications [Internal]",
@@ -115,6 +121,14 @@
         "deep_link_destination": {
           "name": "Deep link destination",
           "description": "Optional. The ID of a deep link destination. Tapping the notification opens the corresponding view in the Zendo app. Use the list_deep_link_destinations service to see available IDs."
+        },
+        "image_entity": {
+          "name": "Image",
+          "description": "Optional. A camera or image entity: its picture, taken when the notification is sent, shows in the notification. Phones and tablets download it from Home Assistant, which needs an https address on the internet for that: its external URL, or Home Assistant Cloud. Without one, the notification is sent without the image."
+        },
+        "image_file": {
+          "name": "Image file",
+          "description": "Optional, instead of an image entity. The full path of an image file to show in the notification, in a folder Home Assistant allows to be read, such as /config/www or /media. Only an administrator or an automation can send a file. It needs an https address on the internet, as an image entity does."
         }
       }
     },

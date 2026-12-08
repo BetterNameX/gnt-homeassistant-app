@@ -63,6 +63,31 @@ send_notification:
       required: false
       selector:
         text:
+    image_entity:
+      name: Image
+      description: >-
+        Optional. A camera or image entity: its picture, taken when the
+        notification is sent, shows in the notification. Phones and tablets
+        download it from Home Assistant, which needs an https address on the
+        internet for that: its external URL, or Home Assistant Cloud. Without
+        one, the notification is sent without the image.
+      required: false
+      selector:
+        entity:
+          domain:
+            - camera
+            - image
+    image_file:
+      name: Image file
+      description: >-
+        Optional, instead of an image entity. The full path of an image file to
+        show in the notification, in a folder Home Assistant allows to be read,
+        such as /config/www or /media. Only an administrator or an automation
+        can send a file. It needs an https address on the internet, as an image
+        entity does.
+      required: false
+      selector:
+        text:
 
 set_deep_link_destinations:
   name: Set deep link destinations [Internal]

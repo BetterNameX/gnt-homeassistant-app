@@ -1,6 +1,7 @@
 {
   "domain": "zendo",
   "name": "Zendo",
+  "after_dependencies": ["camera", "image"],
   "codeowners": ["@BetterNameX"],
   "config_flow": true,
   "dependencies": ["http", "network", "websocket_api"],

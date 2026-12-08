@@ -9,6 +9,10 @@ Read these files for project details:
 
 - [docs/push-notifications-deep-linking.md](docs/push-notifications-deep-linking.md): push
   notifications and their deep links.
+- [docs/push-notification-images.md](docs/push-notification-images.md): images in push
+  notifications (`image_entity` and `image_file`): how the image reaches a phone, and what comes
+  from Home Assistant (the notify action, the built-in groups, scripts, backups). Read it before
+  changing `notification_images.py` or `notification_image_store.py`.
 - [docs/managed-devices.md](docs/managed-devices.md): managed devices (Always-On Display):
   records and their opaque managed device IDs, online status and the offline reason,
   `online_since` and what a restart does to it (a record restored awaiting its device until the

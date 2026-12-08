@@ -8,6 +8,8 @@ from typing import Any
 
 import voluptuous as vol
 
+from homeassistant.auth.models import User
+from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_ENTITY_ID, Platform
@@ -18,7 +20,12 @@ from homeassistant.core import (
     SupportsResponse,
     callback,
 )
-from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.exceptions import (
+    HomeAssistantError,
+    ServiceValidationError,
+    Unauthorized,
+    UnknownUser,
+)
 import homeassistant.helpers.config_validation as cv
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
@@ -91,6 +98,13 @@ from .managed_devices import (
     handle_register_managed_device,
     handle_unregister_managed_device,
     handle_update_managed_device_state,
+)
+from .notification_image_store import (
+    async_publish_notification_image,
+    async_register_notification_image_view,
+    async_remove_notification_images,
+    async_start_notification_image_purge,
+    raise_if_image_source_refused,
 )
 from .notify import BNGntNotifyEntity
 from .profiles import (
@@ -209,6 +223,12 @@ SERVICE_SEND_NOTIFICATION_SCHEMA = vol.Schema(
             ["quiet", "time_sensitive", "critical"]
         ),
         vol.Optional("deep_link_destination"): cv.string,
+        vol.Exclusive(
+            "image_entity", "image", msg="Use image_entity or image_file, not both"
+        ): cv.entity_domain(["camera", "image"]),
+        vol.Exclusive(
+            "image_file", "image", msg="Use image_entity or image_file, not both"
+        ): vol.All(cv.string, vol.Length(min=1)),
     },
     extra=vol.REMOVE_EXTRA,
 )
@@ -269,11 +289,29 @@ def _get_token_or_raise(hass: HomeAssistant) -> str:
     return token
 
 
+async def _async_get_calling_user(
+    hass: HomeAssistant, call: ServiceCall
+) -> User | None:
+    """Return the user who made the call.
+
+    ``None`` for a call with no user, such as an automation's, which may do
+    anything, as in Home Assistant's own actions.
+    """
+    if not call.context.user_id:
+        return None
+
+    user = await hass.auth.async_get_user(call.context.user_id)
+    if user is None:
+        raise UnknownUser(context=call.context)
+    return user
+
+
 def _build_notification(
     profile_id: str,
     message: str,
     interruption_level: str | None,
     deep_link_uri: str | None = None,
+    image_url: str | None = None,
 ) -> dict:
     """Build a single GraphQL notification input dict."""
     notification: dict = {
@@ -293,6 +331,9 @@ def _build_notification(
             "type": "DEEPLINK_V1",
             "value": deep_link_uri,
         }
+
+    if image_url:
+        notification["attachments"] = [{"type": "IMAGE", "value": image_url}]
 
     return notification
 
@@ -506,6 +547,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async def handle_send_notification(call: ServiceCall) -> None:
         """Send a push notification to targeted notify entities."""
         token = _get_token_or_raise(hass)
+        user = await _async_get_calling_user(hass, call)
 
         entity_ids: list[str] = call.data[ATTR_ENTITY_ID]
         message: str = call.data["message"]
@@ -538,7 +580,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         device_group_entities: dict[str, BNGntDeviceGroupEventEntity] = hass.data[
             DOMAIN
         ].get("device_group_entities", {})
-        notifications = []
+        profile_ids: list[str] = []
 
         for entity_id in entity_ids:
             if entity_id in device_group_entities:
@@ -555,18 +597,38 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     "Please select a valid Zendo person."
                 )
 
-            notifications.append(
-                _build_notification(
-                    notify_entity.profile_id,
-                    message,
-                    interruption_level,
-                    deep_link_uri,
+            # As Home Assistant's own entity actions do: a user needs to be
+            # able to control each person they notify.
+            if user is not None and not user.permissions.check_entity(
+                entity_id, POLICY_CONTROL
+            ):
+                raise Unauthorized(
+                    context=call.context,
+                    entity_id=entity_id,
+                    permission=POLICY_CONTROL,
                 )
-            )
 
-        if not notifications:
+            profile_ids.append(notify_entity.profile_id)
+
+        if not profile_ids:
             raise HomeAssistantError("No valid entities targeted.")
 
+        # Checked before any picture is taken or read, and after the targets,
+        # so that a call refused for either takes no snapshot. One image serves
+        # every target.
+        image_entity: str | None = call.data.get("image_entity")
+        image_file: str | None = call.data.get("image_file")
+        raise_if_image_source_refused(call.context, user, image_entity, image_file)
+        image_url = await async_publish_notification_image(
+            hass, image_entity, image_file
+        )
+
+        notifications = [
+            _build_notification(
+                profile_id, message, interruption_level, deep_link_uri, image_url
+            )
+            for profile_id in profile_ids
+        ]
         await send_notification(hass, token, notifications)
 
     # --- set_deep_link_destinations ---
@@ -889,9 +951,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
     async_register_v2_commands(hass)
 
-    # Registered once per Home Assistant start. Unlike the commands, it keeps
+    # Registered once per Home Assistant start. Unlike the commands, they keep
     # answering after an unload.
     async_register_time_view(hass)
+    async_register_notification_image_view(hass)
+
+    async_start_notification_image_purge(hass, entry)
 
     # --- The site link, from a push token an older version stored ---
 
@@ -992,12 +1057,13 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
     The admin codes, the Device Lock PINs, the settings backups and their
     restores, the status history, the device registrations with the
-    tombstones and the admin-registered flag, the signing keys and the site
-    config encryption key's copy. Home Assistant removes the rest with the
-    entry: its data, which holds the link, the push token and the managed
-    device records, and its devices and entities. Added again, it's unlinked
-    until an admin links it, and every device registers again. See
-    docs/managed-devices.md, "Moving to Another Property or Starting Over".
+    tombstones and the admin-registered flag, the signing keys, the site
+    config encryption key's copy, and the notification images. Home Assistant
+    removes the rest with the entry: its data, which holds the link, the push
+    token and the managed device records, and its devices and entities. Added
+    again, it's unlinked until an admin links it, and every device registers
+    again. See docs/managed-devices.md, "Moving to Another Property or Starting
+    Over".
     """
     # Still open when the unload failed: closed first, so that none of them
     # writes its file again.
@@ -1022,3 +1088,4 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await async_remove_registration_store(hass)
     await async_remove_signing_keys_store(hass)
     await async_remove_encryption_key_store(hass)
+    await async_remove_notification_images(hass)
