@@ -57,6 +57,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.instance_id import async_get as async_get_instance_id
 
 from .admin_code import (
     INVALID_REPORTED_ADMIN_CODE_MESSAGE,
@@ -806,23 +807,44 @@ def _deep_link_destinations(value: Any) -> list[Any]:
 # WebSocket commands -- no credential
 # ---------------------------------------------------------------------------
 
+async def _async_instance_id(hass: HomeAssistant) -> str | None:
+    """Home Assistant's instance ID, the ``uuid`` of its ``_home-assistant._tcp``
+    mDNS service.
+
+    ``None`` when it isn't a non-empty string, and on any error, which is logged
+    at debug level.
+    """
+    try:
+        instance_id = await async_get_instance_id(hass)
+    except Exception:  # noqa: BLE001
+        _LOGGER.debug("Couldn't read Home Assistant's instance ID", exc_info=True)
+        return None
+    if not isinstance(instance_id, str) or not instance_id:
+        return None
+    return instance_id
+
+
 @websocket_api.websocket_command(_schema(f"{WS_PREFIX}info", {}))
-@callback
-def ws_info(
+@websocket_api.async_response
+async def ws_info(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Answer the version, whether it's linked to a site, and the time view's URLs.
+    """Answer the version, whether it's linked to a site, Home Assistant's
+    instance ID and the time view's URLs.
 
-    ``async_time_urls`` never raises: on any error it gives ``[]``.
+    Neither ``_async_instance_id`` nor ``async_time_urls`` raises: on any error
+    they give ``None`` and ``[]``.
     """
     auth = _get_auth(hass, connection, msg)
     if auth is None:
         return
+    instance_id = await _async_instance_id(hass)
     connection.send_result(
         msg["id"],
         {
             "version": INTEGRATION_VERSION,
             "linked": auth.is_linked,
+            "instance_id": instance_id,
             "time_urls": async_time_urls(hass),
         },
     )

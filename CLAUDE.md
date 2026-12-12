@@ -53,9 +53,11 @@ Read these files for project details:
   events, their limits and the calls in progress), the time view (`GET /api/zendo/time`, which
   answers `{now}` with no credential, registered once per Home Assistant start, and the
   `time_urls` that `zendo/v2/info` gives for it: plain `http` on local addresses only, `[]`
-  when Home Assistant uses SSL, and never failing the command), revoking, the v1 calls older
-  apps still have, those 2.0.0 removed and the rules for the rest, the registrations store,
-  and the tests against the shared vectors and of the time URLs), moving to another
+  when Home Assistant uses SSL, and never failing the command), the `instance_id` that
+  `zendo/v2/info` gives (Home Assistant's, the `uuid` of its mDNS service, `null` when it can't
+  be read), revoking, the v1 calls older apps still have, those 2.0.0 removed and the rules
+  for the rest, the registrations store, and the tests against the shared vectors, of the time
+  URLs and of `zendo/v2/info`), moving to another
   property or starting over (removing the integration: what it removes, what comes back by
   itself and what an admin redoes), the status entity's two attributes, and the migration to
   config entry minor version 2.
