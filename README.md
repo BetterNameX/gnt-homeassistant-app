@@ -1,17 +1,26 @@
 # Zendo for Home Assistant
 
-[![hacs_badge](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://github.com/hacs/integration)
+[![Marketplace](https://img.shields.io/badge/Marketplace-Default-41BDF5.svg)](https://www.home-assistant.io/integrations/marketplace/)
 
 Control Home Assistant from a floor plan with [Zendo](https://myzendo.com).
 
 ## Installation
 
-### HACS (Recommended)
+### Marketplace (Recommended)
+
+On Home Assistant 2026.11 or newer:
+
+1. Go to **Settings** > **Marketplace**.
+2. Search for **Zendo**, select it, then select **Install**.
+3. Follow the setup flow that opens. If you close it, see [Configuration](#configuration).
+
+### HACS
+
+On Home Assistant 2026.10 or older, which has no Marketplace, use [HACS](https://www.hacs.xyz/docs/use/) (Home Assistant Community Store):
 
 1. Open HACS in your Home Assistant instance.
-2. Go to **Integrations**.
-3. Search for **Zendo** and install it.
-4. Restart Home Assistant.
+2. Search for **Zendo** and download it.
+3. Restart Home Assistant.
 
 ### Manual
 
